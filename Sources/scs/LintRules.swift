@@ -21,7 +21,7 @@ struct LintContext {
         let rootURL = URL(fileURLWithPath: cwd, isDirectory: true)
         let hasSpecticusDir = project.hasSpecticusDirectory
         let hasTitle = fm.fileExists(atPath: project.titleURL.path)
-        let hasWelcome = fm.fileExists(atPath: project.resolve("welcome-template.md").path)
+        let hasWelcome = fm.fileExists(atPath: project.resolve(ProjectPaths.welcomeTemplate).path)
         let usesVertical = TemplateSections.usesVerticalLayout(at: rootURL, fm: fm)
         let mdFiles = (try? fm.contentsOfDirectory(atPath: cwd).filter {
             let lower = $0.lowercased()

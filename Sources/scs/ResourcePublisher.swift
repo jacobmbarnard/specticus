@@ -107,6 +107,7 @@ enum ResourcePublisher {
     }
 
     /// Apply path rewrites to HTML `src` / `href` attributes (quoted).
+    /// Uses Swift `Regex` (not `NSRegularExpression`).
     static func rewriteReferences(in html: String, rewrites: [String: String]) -> String {
         guard !rewrites.isEmpty else { return html }
 
@@ -115,20 +116,17 @@ enum ResourcePublisher {
         var result = html
 
         for original in sorted {
-            guard let replacement = rewrites[original] else { continue }
-            // Avoid no-op churn
-            if original == replacement { continue }
-            let escaped = NSRegularExpression.escapedPattern(for: original)
+            guard let replacement = rewrites[original], original != replacement else { continue }
+            let escaped = RegexLiteral.escape(original)
             // Match src="..." or href="..." (double or single quotes)
-            let pattern = #"(?i)(\b(?:src|href)\s*=\s*)(["'])\#(escaped)\2"#
-            guard let regex = try? NSRegularExpression(pattern: pattern) else { continue }
-            let range = NSRange(result.startIndex..., in: result)
-            result = regex.stringByReplacingMatches(
-                in: result,
-                options: [],
-                range: range,
-                withTemplate: "$1$2\(replacement)$2"
-            )
+            guard let regex = try? Regex(#"(?i)(\b(?:src|href)\s*=\s*)(["'])"# + escaped + #"\2"#) else {
+                continue
+            }
+            result.replace(regex) { match in
+                let prefix = match[1].substring.map(String.init) ?? ""
+                let quote = match[2].substring.map(String.init) ?? ""
+                return "\(prefix)\(quote)\(replacement)\(quote)"
+            }
         }
         return result
     }

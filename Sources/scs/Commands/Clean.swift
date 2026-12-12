@@ -20,7 +20,11 @@ struct Clean: ParsableCommand {
 
         let configured = project.defaultOutputPath
         // Legacy flat default + current config
-        let htmlCandidates = ["output.html", "output/index.html", configured]
+        let htmlCandidates = [
+            ProjectPaths.legacyHTMLOutput,
+            ProjectPaths.defaultHTMLOutput,
+            configured
+        ]
 
         // Prefer removing a whole generated directory (e.g. output/) when applicable.
         var dirsToRemove: [URL] = []

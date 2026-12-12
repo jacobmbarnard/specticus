@@ -50,51 +50,35 @@ enum TraceabilityChips {
     }
 
     /// Rewrite heading HTML: strip owning IDs from visible titles; emit chips below.
+    /// Uses Swift `Regex` literals (not `NSRegularExpression`).
     static func demoteOwningIDs(in html: String) -> String {
-        guard let regex = try? NSRegularExpression(
-            pattern: #"<h([1-6])(\s[^>]*)?>([\s\S]*?)</h\1>"#,
-            options: [.caseInsensitive]
-        ) else {
-            return html
-        }
-
-        let nsHTML = html as NSString
-        let matches = regex.matches(in: html, range: NSRange(location: 0, length: nsHTML.length))
-        guard !matches.isEmpty else { return html }
-
         var output = ""
-        var lastNSEnd = 0
+        var cursor = html.startIndex
 
-        for match in matches {
-            let matchRange = match.range
-            if matchRange.location > lastNSEnd {
-                output += nsHTML.substring(
-                    with: NSRange(location: lastNSEnd, length: matchRange.location - lastNSEnd)
-                )
-            }
+        for match in html.matches(of: #/(?i)<h([1-6])(\s[^>]*)?>([\s\S]*?)<\/h([1-6])>/#) {
+            let openLevel = String(match.output.1)
+            let closeLevel = String(match.output.4)
+            guard openLevel == closeLevel else { continue }
 
-            let level = nsHTML.substring(with: match.range(at: 1))
-            let attrs: String = match.range(at: 2).location != NSNotFound
-                ? nsHTML.substring(with: match.range(at: 2))
-                : ""
-            let inner = nsHTML.substring(with: match.range(at: 3))
+            output += html[cursor..<match.range.lowerBound]
+
+            let attrs = match.output.2.map(String.init) ?? ""
+            let inner = String(match.output.3)
             let plain = plainText(fromHTMLFragment: inner)
             let p = parts(from: plain)
 
             if let id = p.owningID {
                 let visible = escapeHTML(p.visibleHeadingText)
-                output += "<h\(level)\(attrs)>\(visible)</h\(level)>"
+                output += "<h\(openLevel)\(attrs)>\(visible)</h\(openLevel)>"
                 output += renderChip(id: id)
             } else {
-                output += nsHTML.substring(with: matchRange)
+                output += html[match.range]
             }
 
-            lastNSEnd = matchRange.location + matchRange.length
+            cursor = match.range.upperBound
         }
 
-        if lastNSEnd < nsHTML.length {
-            output += nsHTML.substring(from: lastNSEnd)
-        }
+        output += html[cursor...]
         return output
     }
 
@@ -111,11 +95,7 @@ enum TraceabilityChips {
     // MARK: - Helpers
 
     private static func plainText(fromHTMLFragment html: String) -> String {
-        guard let regex = try? NSRegularExpression(pattern: #"<[^>]+>"#) else {
-            return decodeBasicEntities(html)
-        }
-        let range = NSRange(html.startIndex..., in: html)
-        let stripped = regex.stringByReplacingMatches(in: html, range: range, withTemplate: "")
+        let stripped = html.replacing(#/<[^>]+>/#, with: "")
         return decodeBasicEntities(stripped)
             .replacingOccurrences(of: "\u{00a0}", with: " ")
             .trimmingCharacters(in: .whitespacesAndNewlines)

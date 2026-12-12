@@ -66,36 +66,25 @@ enum TableOfContents {
     // MARK: - Anchor injection
 
     /// Walk HTML headings in document order and attach `id` when the matching extracted heading has one.
+    /// Uses Swift `Regex` literals (not `NSRegularExpression`); inline literals stay Sendable under Swift 6.
     static func injectAnchors(into html: String, headings: [Heading]) -> String {
         guard !headings.isEmpty else { return html }
-        guard let regex = try? NSRegularExpression(
-            pattern: #"<h([1-6])(\s[^>]*)?>([\s\S]*?)</h\1>"#,
-            options: [.caseInsensitive]
-        ) else {
-            return html
-        }
-
-        let nsHTML = html as NSString
-        let matches = regex.matches(in: html, range: NSRange(location: 0, length: nsHTML.length))
-        guard !matches.isEmpty else { return html }
 
         var output = ""
-        var lastNSEnd = 0
+        var cursor = html.startIndex
         var hi = 0
 
-        for match in matches {
-            let matchRange = match.range
-            if matchRange.location > lastNSEnd {
-                output += nsHTML.substring(
-                    with: NSRange(location: lastNSEnd, length: matchRange.location - lastNSEnd)
-                )
-            }
+        // Opening/closing levels compared so mismatched tags are skipped.
+        for match in html.matches(of: #/(?i)<h([1-6])(\s[^>]*)?>([\s\S]*?)<\/h([1-6])>/#) {
+            let openLevel = String(match.output.1)
+            let closeLevel = String(match.output.4)
+            guard openLevel == closeLevel else { continue }
 
-            let level = Int(nsHTML.substring(with: match.range(at: 1))) ?? 1
-            let attrs: String = match.range(at: 2).location != NSNotFound
-                ? nsHTML.substring(with: match.range(at: 2))
-                : ""
-            let inner = nsHTML.substring(with: match.range(at: 3))
+            output += html[cursor..<match.range.lowerBound]
+
+            let level = Int(openLevel) ?? 1
+            let attrs = match.output.2.map(String.init) ?? ""
+            let inner = String(match.output.3)
             let cleanedAttrs = stripExistingID(from: attrs)
 
             var idAttr = ""
@@ -105,15 +94,12 @@ enum TableOfContents {
                 }
                 hi += 1
             }
-            _ = level // level used for tag name only
 
             output += "<h\(level)\(idAttr)\(cleanedAttrs)>\(inner)</h\(level)>"
-            lastNSEnd = matchRange.location + matchRange.length
+            cursor = match.range.upperBound
         }
 
-        if lastNSEnd < nsHTML.length {
-            output += nsHTML.substring(from: lastNSEnd)
-        }
+        output += html[cursor...]
         return output
     }
 
@@ -182,14 +168,7 @@ enum TableOfContents {
 
     private static func stripExistingID(from attrs: String) -> String {
         guard !attrs.isEmpty else { return attrs }
-        guard let regex = try? NSRegularExpression(
-            pattern: #"\s*id\s*=\s*("[^"]*"|'[^']*')"#,
-            options: .caseInsensitive
-        ) else {
-            return attrs
-        }
-        let range = NSRange(attrs.startIndex..., in: attrs)
-        return regex.stringByReplacingMatches(in: attrs, range: range, withTemplate: "")
+        return attrs.replacing(#/(?i)\s*id\s*=\s*("[^"]*"|'[^']*')/#, with: "")
     }
 
     private static func escapeHTML(_ string: String) -> String {

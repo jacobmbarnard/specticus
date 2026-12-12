@@ -24,6 +24,10 @@ as described in [docs/release-process.md](docs/release-process.md).
 
 ### Changed
 
+- Built-in `doc.style` values are a `BuiltInStyleID` type; default HTML / GFM /
+  welcome-template / stylesheet paths live on `ProjectPaths`; TOC chips and
+  reference rewrites use Swift `Regex` instead of `NSRegularExpression`;
+  relative sibling paths stay relative (#23)
 - `scs lint` is a list of rules that return `LintFinding` values; the command
   only loads the project, runs the list, prints, and summarizes (#22)
 - ID prefix inference is a `PrefixCatalog` data table (title / filename tokens +
