@@ -888,18 +888,16 @@ enum IdsAssigner {
     /// would break subsequent scans and pollute content bindings with outline text.
     /// We never invent or modify outline numbers here (disjoint from #4).
     static func addIDPrefix(to line: String, id: String) -> String {
-        guard let regex = try? NSRegularExpression(pattern: #"^(\s*)(#{1,6})(\s+)(.*)$"#) else { return line }
-        let ns = line as NSString
-        guard let m = regex.firstMatch(in: line, range: NSRange(location: 0, length: ns.length)) else { return line }
+        guard let match = line.wholeMatch(of: #/^(\s*)(#{1,6})(\s+)(.*)$/#) else { return line }
 
-        let indent = ns.substring(with: m.range(at: 1))
-        let hashes = ns.substring(with: m.range(at: 2))
-        let space = ns.substring(with: m.range(at: 3))
-        let rest = ns.substring(with: m.range(at: 4))
+        let indent = String(match.1)
+        let hashes = String(match.2)
+        let space = String(match.3)
+        let rest = String(match.4)
 
-        if let outlineRange = rest.range(of: #"^\d+(?:\.\d+)*\.\s+"#, options: .regularExpression) {
-            let outline = String(rest[outlineRange])
-            let afterOutline = String(rest[outlineRange.upperBound...])
+        if let outlineMatch = rest.prefixMatch(of: #/\d+(?:\.\d+)*\.\s+/#) {
+            let outline = String(outlineMatch.0)
+            let afterOutline = String(rest[outlineMatch.range.upperBound...])
             let newTitle = "\(outline)\(id): \(afterOutline)"
             return "\(indent)\(hashes)\(space)\(newTitle)"
         }

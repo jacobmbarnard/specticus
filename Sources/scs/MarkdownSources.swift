@@ -18,7 +18,7 @@ enum MarkdownSources {
     static let excludedContentFilenames: Set<String> = [
         "readme.md",
         "readme.markdown",
-        "welcome-template.md"
+        ProjectPaths.welcomeTemplate.lowercased()
     ]
 
     /// Whether `name` is a project content Markdown filename (case-insensitive).

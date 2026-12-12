@@ -307,14 +307,18 @@ enum IdsScanner {
         return nil
     }
 
+    /// First match of a dynamic pattern; capture groups as strings (index 0 = full match).
+    /// Uses Swift `Regex` (not `NSRegularExpression`).
     private static func matchFirst(_ text: String, pattern: String) -> [String]? {
-        guard let regex = try? NSRegularExpression(pattern: pattern) else { return nil }
-        let ns = text as NSString
-        guard let m = regex.firstMatch(in: text, range: NSRange(0..<ns.length)) else { return nil }
+        guard let regex = try? Regex(pattern) else { return nil }
+        guard let match = text.firstMatch(of: regex) else { return nil }
         var parts: [String] = []
-        for i in 0..<m.numberOfRanges {
-            let r = m.range(at: i)
-            parts.append(r.location == NSNotFound ? "" : ns.substring(with: r))
+        for i in 0..<match.count {
+            if let slice = match[i].substring {
+                parts.append(String(slice))
+            } else {
+                parts.append("")
+            }
         }
         return parts
     }
@@ -328,15 +332,10 @@ enum IdsScanner {
     static func parseOwningID(from title: String) -> (id: String, content: String)? {
         let stripped = HeadingNumberer.stripOutlinePrefix(from: title)
         guard let (id, _) = parseID(from: stripped) else { return nil }
-        let pattern = #"^[A-Z]{1,4}[1-9]\d*[:.\s]+(.*)$"#
-        guard let regex = try? NSRegularExpression(pattern: pattern) else {
+        guard let match = stripped.wholeMatch(of: #/^[A-Z]{1,4}[1-9]\d*[:.\s]+(.*)$/#) else {
             return (id, "")
         }
-        let ns = stripped as NSString
-        guard let m = regex.firstMatch(in: stripped, range: NSRange(0..<ns.length)) else {
-            return (id, "")
-        }
-        let body = ns.substring(with: m.range(at: 1)).trimmingCharacters(in: .whitespaces)
+        let body = String(match.1).trimmingCharacters(in: .whitespaces)
         return (id, body)
     }
 
@@ -353,14 +352,13 @@ enum IdsScanner {
     ///   content is rejected (see also #30 for content-type filtering).
     static func parseID(from title: String) -> (id: String, content: String)? {
         // title must already be outline-stripped; we require the ID at absolute start
-        let pattern = #"^([A-Z]{1,4})([1-9]\d*)([:.\s]+)(.*)$"#
-        guard let regex = try? NSRegularExpression(pattern: pattern) else { return nil }
-        let ns = title as NSString
-        guard let m = regex.firstMatch(in: title, range: NSRange(0..<ns.length)) else { return nil }
+        guard let match = title.wholeMatch(of: #/^([A-Z]{1,4})([1-9]\d*)([:.\s]+)(.*)$/#) else {
+            return nil
+        }
 
-        let prefix = ns.substring(with: m.range(at: 1))
-        let numPart = ns.substring(with: m.range(at: 2))
-        let rest = ns.substring(with: m.range(at: 4)).trimmingCharacters(in: .whitespaces)
+        let prefix = String(match.1)
+        let numPart = String(match.2)
+        let rest = String(match.4).trimmingCharacters(in: .whitespaces)
 
         guard PrefixCatalog.prefixes.contains(prefix) else { return nil }
         let id = "\(prefix)\(numPart)"

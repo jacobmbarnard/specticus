@@ -30,12 +30,12 @@ struct Init: ParsableCommand {
     func run() throws {
         let fm = FileManager.default
         let (targetDir, projectName) = resolveTarget(fm: fm)
-        let styleID = style.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-        guard let resolved = StylePackRegistry.pack(id: styleID) else {
+        guard let builtIn = BuiltInStyleID.parse(style) else {
             throw ValidationError(
                 "Unknown documentation style '\(style)'. Built-in: \(StylePackRegistry.builtInIDs.joined(separator: ", "))."
             )
         }
+        let resolved = builtIn.stylePack
 
         // Ensure target directory
         var isDir: ObjCBool = false
@@ -71,7 +71,7 @@ struct Init: ParsableCommand {
         print("")
         print("Contents created:")
         print("  • Style pack `\(resolved.id)` — \(resolved.summary)")
-        print("  • title.yml, welcome-template.md, style.css")
+        print("  • title.yml, \(ProjectPaths.welcomeTemplate), \(ProjectPaths.defaultStylesheet)")
         print("  • Vertical section folders from the pack (#139/#141); nest feature folders as needed")
         print("  • .specticus/config.yml (doc.style=\(resolved.id)) + layout.yml (#140/#141)")
         print("")

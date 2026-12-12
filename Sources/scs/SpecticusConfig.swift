@@ -153,8 +153,8 @@ struct SpecticusConfig: Codable, Equatable, Sendable {
 
         init(
             defaultInput: String? = nil,
-            output: String = "output/index.html",
-            css: String = "style.css",
+            output: String = ProjectPaths.defaultHTMLOutput,
+            css: String = ProjectPaths.defaultStylesheet,
             diagramsEnabled: Bool = true,
             diagramsDir: String = "diagrams",
             copyAssets: Bool = true,
@@ -162,7 +162,7 @@ struct SpecticusConfig: Codable, Equatable, Sendable {
             headingNumberMaxLevel: Int = HeadingNumberer.defaultMaxLevel,
             tocEnabled: Bool = true,
             tocMaxLevel: Int = TableOfContents.defaultMaxLevel,
-            markdownExport: String = MarkdownExporter.defaultOutputPath
+            markdownExport: String = ProjectPaths.defaultMarkdownExport
         ) {
             self.defaultInput = defaultInput
             self.output = output
@@ -180,8 +180,8 @@ struct SpecticusConfig: Codable, Equatable, Sendable {
         init(from decoder: Decoder) throws {
             let container = try decoder.container(keyedBy: CodingKeys.self)
             defaultInput = try container.decodeIfPresent(String.self, forKey: .defaultInput)
-            output = try container.decodeIfPresent(String.self, forKey: .output) ?? "output/index.html"
-            css = try container.decodeIfPresent(String.self, forKey: .css) ?? "style.css"
+            output = try container.decodeIfPresent(String.self, forKey: .output) ?? ProjectPaths.defaultHTMLOutput
+            css = try container.decodeIfPresent(String.self, forKey: .css) ?? ProjectPaths.defaultStylesheet
             diagramsEnabled = try container.decodeIfPresent(Bool.self, forKey: .diagramsEnabled) ?? true
             diagramsDir = try container.decodeIfPresent(String.self, forKey: .diagramsDir) ?? "diagrams"
             copyAssets = try container.decodeIfPresent(Bool.self, forKey: .copyAssets) ?? true

@@ -15,7 +15,7 @@ struct DocumentGenerator {
     static func generateHTML(
         from markdown: String,
         title: String = "specticus • Documentation",
-        stylesheet: String = "style.css",
+        stylesheet: String = ProjectPaths.defaultStylesheet,
         buildInfo: BuildRecord? = nil,
         tocMaxLevel: Int = TableOfContents.defaultMaxLevel
     ) throws -> String {
@@ -87,7 +87,7 @@ struct DocumentGenerator {
 
     /// Writes content to `path`, creating parent directories as needed.
     /// Does not print; commands print the `Wrote …` line so library code stays quiet (#21).
-    static func writeOutput(_ html: String, to path: String = "output.html") throws {
+    static func writeOutput(_ html: String, to path: String = ProjectPaths.legacyHTMLOutput) throws {
         let outputURL = URL(fileURLWithPath: path)
         let parent = outputURL.deletingLastPathComponent()
         if parent.path != "" && parent.path != "." {
@@ -126,7 +126,7 @@ struct DocumentGenerator {
 
         if mdFiles.isEmpty {
             // Config-driven fallback, then legacy welcome-template.md
-            let candidates = [fallbackInput, "welcome-template.md"].compactMap { $0 }
+            let candidates = [fallbackInput, ProjectPaths.welcomeTemplate].compactMap { $0 }
             for name in candidates {
                 let url = baseURL.appendingPathComponent(name)
                 if fm.fileExists(atPath: url.path) {

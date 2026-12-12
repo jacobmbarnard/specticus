@@ -6,7 +6,7 @@ import Foundation
 /// Sources remain canonical; this file is for PRs, wikis, and human review.
 enum MarkdownExporter {
     /// Default path when `build.markdown_export` is unset / defaulted in config.
-    static let defaultOutputPath = "output/export.md"
+    static let defaultOutputPath = ProjectPaths.defaultMarkdownExport
 
     struct Options: Sendable {
         var input: String? = nil
@@ -124,6 +124,7 @@ enum MarkdownExporter {
     }
 
     /// Rewrite Markdown image / link destinations using the same map as HTML asset publish (#9).
+    /// Uses Swift `Regex` (not `NSRegularExpression`).
     static func rewriteReferences(in markdown: String, rewrites: [String: String]) -> String {
         guard !rewrites.isEmpty else { return markdown }
 
@@ -132,17 +133,14 @@ enum MarkdownExporter {
 
         for original in sorted {
             guard let replacement = rewrites[original], original != replacement else { continue }
-            let escaped = NSRegularExpression.escapedPattern(for: original)
+            let escaped = RegexLiteral.escape(original)
             // ![alt](path) or [text](path) — destination only (not reference-style defs for MVP).
-            let pattern = #"(!?\[[^\]]*\]\()\#(escaped)(\))"#
-            guard let regex = try? NSRegularExpression(pattern: pattern) else { continue }
-            let range = NSRange(result.startIndex..., in: result)
-            result = regex.stringByReplacingMatches(
-                in: result,
-                options: [],
-                range: range,
-                withTemplate: "$1\(NSRegularExpression.escapedTemplate(for: replacement))$2"
-            )
+            guard let regex = try? Regex(#"(!?\[[^\]]*\]\()"# + escaped + #"(\))"#) else { continue }
+            result.replace(regex) { match in
+                let prefix = match[1].substring.map(String.init) ?? ""
+                let suffix = match[2].substring.map(String.init) ?? ""
+                return "\(prefix)\(replacement)\(suffix)"
+            }
         }
         return result
     }
@@ -150,12 +148,10 @@ enum MarkdownExporter {
     /// Sibling default: `output/index.html` → `output/export.md`.
     /// Uses string path ops so relative inputs stay relative (no CWD resolution).
     static func defaultPathBesideHTML(_ htmlOutput: String) -> String {
-        let ns = htmlOutput as NSString
-        let parent = ns.deletingLastPathComponent
-        if parent.isEmpty || parent == "." {
-            return "export.md"
-        }
-        return (parent as NSString).appendingPathComponent("export.md")
+        RelativePath.replacingLastComponent(
+            of: htmlOutput,
+            with: ProjectPaths.markdownExportBasename
+        )
     }
 
     // MARK: - Escaping
